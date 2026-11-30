@@ -280,9 +280,117 @@
     },
   };
 
-  const SONGS = { swing, bossa, rainy, party, think, interrogation, explore, suspense, victory, defeat, pursuit, cyber };
+  // 탐정 행진(낮 학교·동네·체육관·캠핑): 살금살금 G장조 행진. 베이스 1·3박, 뒷박 기타, 마림바 선율(뒤 8마디는 플루트).
+  const MARCH_CH = [
+    { r: 43, v: [59, 62, 67] }, { r: 40, v: [59, 64, 67] }, { r: 36, v: [60, 64, 67] }, { r: 38, v: [57, 62, 66] },
+    { r: 43, v: [59, 62, 67] }, { r: 40, v: [59, 64, 67] }, { r: 45, v: [57, 60, 64] }, { r: 38, v: [57, 62, 66] },
+  ];
+  const MARCH_MEL = {
+    0: [[0, 67], [1, 69], [2, 71], [4, 74], [6, 71]], 1: [[0, 72], [2, 71], [3, 69], [4, 67], [6, 64]],
+    2: [[0, 64], [1, 67], [2, 72], [4, 76], [6, 74]], 3: [[0, 72], [2, 71], [4, 69], [6, 66]],
+    4: [[0, 67], [1, 69], [2, 71], [4, 74], [6, 79]], 5: [[0, 76], [2, 74], [3, 72], [4, 71], [6, 67]],
+    6: [[0, 69], [2, 72], [4, 76], [5, 74], [6, 72]], 7: [[0, 71], [2, 69], [4, 66], [6, 62]],
+  };
+  const march = {
+    gain: 0.42, bpm: 112, bars: 16,
+    bar(i, t, beat, o, x) {
+      const c = MARCH_CH[i % 8], e8 = beat / 2, at = n => t + n * e8;
+      S.bass(o.c, at(0), c.r, e8 * 0.9, 0.85); S.bass(o.c, at(4), c.r + 7, e8 * 0.9, 0.7);
+      if (chance(0.35)) S.bass(o.c, at(6), c.r + 5, e8 * 0.7, 0.45);
+      for (const n of [1, 3, 5, 7]) c.v.forEach((m, k) => S.pluck(o.l, at(n) + k * 0.01, m, 0.28));
+      [2, 6].forEach(n => S.rim(o.r, at(n), 0.45));
+      for (let n = 0; n < 8; n++) S.shaker(o.rr, at(n), n % 2 ? 0.22 : 0.35);
+      for (const [n, m] of MARCH_MEL[i % 8]) {
+        if (i < 8) S.marimba(o.r, at(n), m, 0.55);
+        else S.flute(o.r, at(n), m + (chance(0.15) ? 12 : 0), e8 * 0.8, 0.5);
+      }
+      if (x.level >= 1) [0, 4].forEach(n => S.beep(o.c, at(n), 70, 0.12, { peak: 0.2, to: 42 }));
+      if (x.level >= 2 && i % 4 === 3) S.brass(o.l, at(6), c.v, e8 * 1.6, 0.45);
+    },
+  };
+
+  // 오르골 왈츠(박물관 낮·결혼식·밤 놀이공원·도서관): D장조 3박자. 쿵-짝-짝 + 비브라폰, 뒤 8마디는 한 옥타브 위 마림바.
+  const WALTZ_CH = [
+    { r: 38, v: [62, 66, 69] }, { r: 43, v: [62, 67, 71] }, { r: 45, v: [61, 64, 69] }, { r: 38, v: [62, 66, 69] },
+    { r: 47, v: [62, 66, 71] }, { r: 43, v: [62, 67, 71] }, { r: 45, v: [61, 64, 67] }, { r: 38, v: [62, 66, 69] },
+  ];
+  const WALTZ_MEL = {
+    0: [[0, 78, 2], [2, 76, 1]], 1: [[0, 74, 3]], 2: [[0, 73, 1], [1, 76, 1], [2, 81, 1]], 3: [[0, 78, 3]],
+    4: [[0, 79, 2], [2, 78, 1]], 5: [[0, 74, 2], [2, 71, 1]], 6: [[0, 73, 1], [1, 76, 1], [2, 73, 1]], 7: [[0, 74, 3]],
+  };
+  const waltz = {
+    gain: 0.48, bpm: 138, bars: 16, beats: 3,
+    bar(i, t, beat, o, x) {
+      const c = WALTZ_CH[i % 8];
+      S.bass(o.c, t, c.r, beat * 0.9, 0.7);
+      [1, 2].forEach(b => c.v.forEach(m => S.keys(o.l, t + b * beat, m, beat * 0.5, 0.2)));
+      for (const [b, m, len] of WALTZ_MEL[i % 8]) {
+        if (i < 8) S.vibe(o.r, t + b * beat, m, len * beat * 0.9, 0.5);
+        else S.marimba(o.r, t + b * beat, m + 12, 0.4);
+      }
+      if (x.level >= 1 && i % 2 === 1) S.trem(o.ll, t, beat * 3 + 0.2, c.v[0], 0.25);
+    },
+  };
+
+  // 물속 꿈(수족관·수영장): Eb 리디안 긴 패드 + 느린 마림바 물결 + 물방울.
+  const AQUA_CH = [{ r: 39, v: [58, 63, 67, 69] }, { r: 39, v: [58, 63, 67, 69] }, { r: 44, v: [60, 63, 67, 70] }, { r: 41, v: [57, 60, 65, 69] }];
+  const aqua = {
+    gain: 0.74, bpm: 72, bars: 8,
+    bar(i, t, beat, o, x) {
+      const c = AQUA_CH[i % 4], e8 = beat / 2;
+      if (i % 2 === 0) S.pad(o.l, t, c.v, beat * 8 + 0.5, 0.42);
+      S.bass(o.c, t, c.r, beat * 3.6, 0.5);
+      const up = i % 2 === 0;
+      for (let n = 0; n < 8; n++) {
+        if (n > 0 && !chance(0.75)) continue;
+        const m = c.v[up ? n % 4 : 3 - (n % 4)] + 12;
+        S.marimba(n % 2 ? o.l : o.r, t + n * e8, m, n === 0 ? 0.38 : 0.26);
+      }
+      for (let k = 0; k < 2; k++) S.drip(chance(0.5) ? o.ll : o.rr, t + R() * beat * 4, 0.3);
+      if (x.level >= 1) { S.heart(o.c, t, 0.35); S.heart(o.c, t + beat * 2, 0.3); }
+    },
+  };
+
+  // 장터 가락(시장·명절 거실): D 5음 음계 셔플. 장구 비슷한 북(쿵·딱) + 뜯는 현 선율.
+  const MARKET_ROOT = [38, 38, 43, 45];
+  const MARKET_MEL = {
+    0: [[0, 74], [1, 76], [2, 78], [4, 81], [6, 78]], 1: [[0, 76], [2, 74], [3, 71], [4, 69], [6, 71]],
+    2: [[0, 74], [2, 78], [3, 81], [4, 83], [6, 81]], 3: [[0, 78], [1, 76], [2, 74], [4, 71], [6, 74]],
+  };
+  const market = {
+    gain: 0.41, bpm: 104, bars: 8,
+    bar(i, t, beat, o, x) {
+      const j = i % 4, r = MARKET_ROOT[j], at = n => t + swingAt(n, beat, 0.62), e8 = beat / 2;
+      S.bass(o.c, at(0), r, e8 * 1.4, 0.8); S.bass(o.c, at(4), r + 7, e8 * 1.2, 0.6);
+      [0, 4].forEach(n => S.beep(o.c, at(n), 120, 0.16, { peak: 0.18, to: 70 }));   // 쿵
+      [3, 5, 7].forEach(n => S.rim(o.l, at(n), n === 5 ? 0.55 : 0.4));            // 딱
+      S.snap(o.ll, at(6), 0.45);
+      for (const [n, m] of MARKET_MEL[j]) S.pluck(o.r, at(n), m - (i >= 4 && chance(0.3) ? 12 : 0), 0.5);
+      if (i >= 4 && chance(0.5)) S.flute(o.rr, at(pick([2, 6])), pick([74, 76, 78, 81]), e8 * 1.8, 0.35);
+      if (x.level >= 1) for (let n = 0; n < 8; n++) S.shaker(o.rr, at(n), 0.3);
+    },
+  };
+
+  // 미스터리(영화관·밤 박물관·밤 가게·밤 지하철): D단조 피치카토 걸음 + 낮은 울림 + 가끔 셀레스타.
+  const MYS_WALK = [[50, 53, 57, 53], [50, 53, 58, 53], [48, 52, 55, 52], [49, 52, 55, 57]];
+  const MYS_BELL = { 1: [[0, 74], [3, 77], [6, 76]], 3: [[0, 73], [4, 69]], 5: [[0, 74], [3, 77], [5, 81], [6, 80]], 7: [[0, 76], [4, 73]] };
+  const mystery = {
+    gain: 2.0, bpm: 84, bars: 8,
+    bar(i, t, beat, o, x) {
+      const w = MYS_WALK[i % 4], e8 = beat / 2;
+      if (i % 2 === 0) S.drone(o.c, t, beat * 8 + 0.5, [38, 45], 0.35);
+      w.forEach((m, k) => S.pluck(o.l, t + k * beat, m, k === 0 ? 0.55 : 0.4));
+      if (chance(0.5)) S.pluck(o.l, t + 3.5 * beat, w[3] - 1, 0.3);
+      for (const [n, m] of MYS_BELL[i] || []) S.vibe(o.r, t + n * e8, m, e8 * 2, 0.42);
+      S.tick(o.rr, t, true, 0.18); S.tick(o.rr, t + 2 * beat, false, 0.18);
+      if (x.level >= 1) S.trem(o.r, t, beat * 4 + 0.2, i % 2 ? 74 : 75, 0.35);
+      if (x.level >= 2) { S.heart(o.c, t, 0.5); S.heart(o.c, t + beat * 2, 0.42); }
+    },
+  };
+
+  const SONGS = { swing, bossa, rainy, party, think, interrogation, explore, suspense, victory, defeat, pursuit, cyber, march, waltz, aqua, market, mystery };
   // 로비 곡은 시간대로 고른다
-  const lobbySong = () => { const hr = new Date().getHours(); return hr >= 6 && hr < 17 ? 'bossa' : hr >= 17 && hr < 22 ? 'swing' : 'rainy'; };
+  const lobbySong = () => { const hr = new Date().getHours(); return hr >= 6 && hr < 11 ? 'march' : hr >= 11 && hr < 17 ? 'bossa' : hr >= 17 && hr < 22 ? 'swing' : 'rainy'; };
   // 분위기 → 곡, 지연(초). 곡마다의 크기(gain)는 오프라인 렌더로 맞췄다: 기본 볼륨(50)에서 RMS 약 -30 dBFS 안팎.
   const MOODS = {
     lobby: { song: lobbySong },
@@ -299,7 +407,12 @@
     bossa: { song: 'bossa' },
     swing: { song: 'swing' },
     cyber: { song: 'cyber' },
-    pursuit: { song: 'pursuit' },        // 이의 있음 · 보스 반격
+    pursuit: { song: 'pursuit' },
+    march: { song: 'march' },
+    waltz: { song: 'waltz' },
+    aqua: { song: 'aqua' },
+    market: { song: 'market' },
+    mystery: { song: 'mystery' },        // 이의 있음 · 보스 반격
     confess: { song: 'defeat' },         // 자백 (빗속 피아노)
   };
   const MODE_MUSIC = { career: 'lobby', fold: 'party', forehead: 'party', 'blind-fold': 'party', alibi: 'think', 'ai-interrogation': 'interrogation', escape: 'explore', daily: 'lobby' };
@@ -339,7 +452,7 @@
   function scheduleBar(tr, t) {
     const beat = 60 / (tr.song.tempo ? tr.song.tempo(tr.k) : tr.song.bpm);
     tr.song.bar(tr.bar % tr.song.bars, t, beat, tr.o, { level, k: tr.k });
-    return beat * 4;
+    return beat * (tr.song.beats || 4);   // 왈츠는 3박
   }
   function pump() {
     const a = DO.audio.get();

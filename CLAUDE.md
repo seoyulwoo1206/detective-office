@@ -21,7 +21,7 @@
 
 ## 파일 구조
 ```
-index.html            스크립트 로드 순서: core → portrait → sfx → music → fx → investigate → alibi-engine → cases → modes → guide → account-config → account → room → modes/*-online → app
+index.html            스크립트 로드 순서: core → portrait → sfx → music → fx → speech → investigate → alibi-engine → cases → modes → guide → account-config → account → room → modes/*-online → app
 style.css
 js/core.js            DO 네임스페이스: 모드/사건 레지스트리, h()/render() DOM 헬퍼, rng(seed), shuffle, store(localStorage),
                       nameEntry(이름 입력 공용 UI), handOff(폰 넘기기 가림막),
@@ -46,13 +46,17 @@ js/sfx.js             소리 바탕. 공용 AudioContext·버스(효과음 / 배
                       떠남 = 탭 숨김·앱 전환·잠금(visibilitychange), 다른 창 클릭·confirm 창(blur), pagehide, freeze → 0.1초 페이드 후 suspend.
                       돌아옴 = 다시 보임·focus·pageshow(persisted)·resume → resume 후 페이드 인. 잠든 동안 시계가 멈춰 곡이 그 자리부터 이어진다.
                       떠나 있는 동안 타이머가 DO.sfx 를 불러도 깨우지 않는다(DO.audio.away). 자동으로 못 깨우면 다음 터치에서 깨어난다.
-js/music.js           배경음 10곡. 분위기 → 곡: lobby(시간대별: 낮 bossa / 저녁 swing / 밤 rainy), party(파티 모드), think(알리바이), interrogation(AI 심문),
+js/music.js           배경음 17곡(행진 march·오르골 왈츠 waltz(3박, beats: 3)·물속 aqua·장터 market·미스터리 mystery 추가). 분위기 → 곡: lobby(시간대별: 아침 march / 낮 bossa / 저녁 swing / 밤 rainy), party(파티 모드), think(알리바이), interrogation(AI 심문),
                       explore(방탈출), suspense(지목, 점점 빨라짐), victory/defeat(결과), hush(폰 넘기기: 곡은 그대로 먹먹하게). 모드 → 분위기는 MODE_MUSIC.
                       DO.music.startGame(모드 id) = 게임 시작(app.js·daily.js), base(분위기) = 바탕, hold(분위기) = render 직후 부르면 그 화면에만 붙고 화면이 바뀌면 풀림,
                       intensity(0~2) = 긴장도(곡마다 킥·셰이커·초침·심장 박동 층이 더해짐). 곡은 마디마다 필인·장식음·선율을 조금씩 무작위로 바꾼다.
                       헤더 🔊 = 소리 설정 팝업(배경음 켜기·크기, 효과음 켜기, 지금 곡 이름 — do:music, do:musicVol, do:sound). DO.music.render(곡, 초, {lvl}) = 오프라인 렌더(검사용).
 js/fx.js              가벼운 화면 효과. DO.fx.ending(win)(결과 화면: 배경음 result + 승리면 꽃가루·팡파르, 아니면 미제 소리·흔들기), win(), good(el, 소리), fail(el, 소리), count(el, n)(숫자 세기),
                       DO.toast(msg)(alert 대신 화면 아래 쪽지). 움직임 줄이기 설정이면 효과를 생략한다.
+js/speech.js          용의자 말투. DO.speech.core(조건 문장, 그렇다?) → "도서관에 갔어요." / "도서관에 안 갔어요." (관형형 끝맺음 표 WORD + 규칙, 모르는 꼴이면 null).
+                      DO.speech.timeOf(C) = 조건들에 가장 많이 붙은 시각("11시쯤") → 대사·수첩에서 "그때"로 줄임(plain). DO.speech.of(C, s) = 이름 낱말로 고른 성격
+                      PERSONAS(kid teen elder polite gruff nervous bright cool: 반말/해요, 앞뒤 한마디, 첫마디·모르는 단서·또 왔을 때·억울할 때). 같은 말은 늘 같게(해시).
+                      조건 문장 꼴을 새로 쓰면 node 로 전 사건 core() 가 null 이 아닌지 볼 것.
 js/investigate.js     현장 수사 엔진(명탐정의 길의 사건 진행). DO.investigate(root, C, opt) — 도입 영상 → 배경 그림 속 장소·사람 조사(수첩 자동 기록)
                       → 추리(범인 → 거짓말 → 증거, "이의 있음!") → 자백 영상 → 결과. 배경 그림은 ART[테마](밤/낮) 23가지:
                       school town event shop travel(공항) online + hospital hotel camping pool library apartment wedding cafe living amusement subway pcroom gym
@@ -167,7 +171,8 @@ DO.registerCase({
     별 = min(3, 남은 신뢰) - 유료 힌트(최소 1). 연출: 레터박스·카메라 이동·타자 내레이션·용의자 등장, 조사 시 카메라 확대 + 돋보기, 단서 클로즈업, 대화는 비주얼 노벨(흐린 배경 + 얼굴 + 말풍선),
     "이의 있음!" 터짐 + 흰 번쩍임 + 거짓말에 줄 + 증거 쾅 + 범인 흔들림, 자백은 범인의 비밀 프로필을 1인칭·말투로 바꿔서(받침 ㅆ + 다. → 어요.).
     표정: 쉬운 난이도(lv.related)에서 범인의 거짓말 주제 단서를 보여 주면 'nervous', 헛짚으면 결백한 사람 'angry'·범인 'smug', 이의 있음 'shock', 보스 반격 'smug', 자백·검거 'sad'.
-    소리: 배경마다 곡(THEME_MUSIC — 교실 think, 골목 밤 rainy/낮 interrogation, 축제 party, 가게 밤 explore/낮 interrogation, 여행 밤 rainy/낮 bossa, 온라인 cyber),
+    말: 대화는 그 사람 말투(speech.js)로 한 줄씩, 수첩·추리 화면은 꾸밈 없는 짧은 문장(✔ 초록 / ✘ 빨강 줄). 헛짚으면 억울한 한마디도 말투대로.
+    소리: 배경마다 곡(THEME_MUSIC — 낮 학교·동네·체육관 march, 박물관·결혼식·도서관 waltz, 수족관·수영장 aqua, 시장·명절 market, 영화관·밤 가게·밤 지하철 mystery, 온라인 cyber 등),
     추리 화면 suspense, "이의 있음!"·보스 반격 pursuit(새 곡), 자백 confess(빗속 피아노), 결과 victory/defeat. 긴장도 = 보스 1단계부터, 신뢰를 잃거나 조사 3번 이하면 올라감.
     전용 효과음: caseOpen/bossOpen(제목), zoom(조사 카메라), clue(단서 획득), miss(헛짚음), objection(오케스트라 히트), slam(증거 쾅), counter(보스 반격), confess(자백). 용의자 등장은 coin 을 한 명씩.
   경험치 = (40 + 30×난이도 + 보스 60) × 별 계수(★1 0.6 / ★2 0.8 / ★3 1.0) × 명성. 다시 깨면 별이 오른 만큼(최소 15%), 실패 10. 레벨 L→L+1 에 100+60(L-1), 최고 15. 칭호 RANKS.

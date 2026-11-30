@@ -320,7 +320,6 @@
   // 장소 단서를 놓는 자리 (그림 위 %)
   const SLOTS = [[14, 30], [38, 16], [65, 27], [87, 22], [36, 52]];
   const JUNK = ['먼지만 쌓여 있다.', '아무것도 없다.', '오래된 영수증 한 장. 사건과는 관계없어 보인다.', '떨어진 머리끈. 누구 건지 알 수 없다.', '구겨진 메모: "우유 사 오기". 상관없어 보인다.', '사탕 껍질이 몇 개. 사건과는 관계없는 듯.'];
-  const OPENERS = ['무슨 일이에요? 저 바쁜데…', '저도 놀랐어요. 진짜예요.', '뭐든 물어보세요. 숨길 거 없어요.', '하아… 빨리 끝내 주세요.', '제가 의심받는 거예요?', '기억나는 대로 말할게요.'];
   const LEVELS = [
     { actions: Infinity, related: true },
     { actions: 16, related: true },
@@ -370,8 +369,12 @@
       for (const t of shuffle(allTags, R)) { if (tags.length >= 2) break; if (!tags.includes(t)) tags.push(t); }
       alibiTags[s.id] = shuffle(tags, R).slice(0, 3);
     }
-    const sayOf = (s, tag) => (claims(s, tag) ? `${clause(tag)} 사람, 그건 저예요.` : `${clause(tag)} 사람이요? 그건 제가 아니에요.`);
-    const opener = s => OPENERS[hashString(C.id + s.id) % OPENERS.length];
+    // 말: 수첩·추리에는 꾸밈 없는 짧은 문장(sayOf), 대화에는 그 사람 말투(js/speech.js)
+    const SP = {}; sus.forEach(s => { SP[s.id] = DO.speech.of(C, s); });
+    const mainTime = DO.speech.timeOf(C);
+    const sayOf = (s, tag) => DO.speech.plain(C, clause(tag), claims(s, tag), mainTime);
+    const talkOf = (s, tag) => SP[s.id].say(clause(tag), claims(s, tag), tag);
+    const opener = s => SP[s.id].opener();
 
     // 장소와 숨은 물건
     const spotsSrc = (C.scene && C.scene.spots && C.scene.spots.length ? C.scene.spots : [['🗄', '서랍장'], ['🪑', '의자 밑'], ['🗑', '휴지통'], ['📦', '상자 더미'], ['🚪', '문 뒤']]).slice(0, 5);
@@ -422,10 +425,11 @@
     // 배경마다 다른 곡: 교실 = 초침, 골목 = 밤엔 빗소리 / 낮엔 취조실 블루스, 축제 = 파티 그루브, 가게 = 밤엔 어두운 방 / 낮엔 블루스,
     // 여행 = 밤엔 빗소리 / 낮엔 보사노바, 온라인 = 사이버 아르페지오
     const THEME_MUSIC = {
-      school: 'think', town: night ? 'rainy' : 'interrogation', event: 'party', shop: night ? 'explore' : 'interrogation', travel: night ? 'rainy' : 'bossa', online: 'cyber',
-      hospital: night ? 'explore' : 'think', hotel: 'swing', camping: night ? 'rainy' : 'bossa', pool: 'bossa', library: 'think', apartment: night ? 'rainy' : 'interrogation',
-      wedding: 'swing', cafe: 'think', living: 'swing', amusement: 'party', subway: night ? 'rainy' : 'interrogation', pcroom: 'cyber', gym: 'party',
-      museum: night ? 'explore' : 'think', cinema: 'explore', aquarium: 'bossa', market: night ? 'swing' : 'bossa',
+      school: night ? 'think' : 'march', town: night ? 'rainy' : 'march', event: 'party', shop: night ? 'mystery' : 'interrogation',
+      travel: night ? 'rainy' : 'bossa', online: 'cyber', hospital: night ? 'explore' : 'think', hotel: 'swing', camping: night ? 'waltz' : 'march',
+      pool: 'aqua', library: night ? 'mystery' : 'waltz', apartment: night ? 'rainy' : 'interrogation', wedding: 'waltz', cafe: 'bossa',
+      living: 'market', amusement: night ? 'waltz' : 'party', subway: night ? 'mystery' : 'interrogation', pcroom: 'cyber', gym: 'march',
+      museum: night ? 'mystery' : 'waltz', cinema: 'mystery', aquarium: 'aqua', market: 'market',
     };
     const music = (fn, ...a) => { if (DO.music && DO.music[fn]) DO.music[fn](...a); };
     music('base', THEME_MUSIC[theme] || 'think');
@@ -562,8 +566,8 @@
       function askAlibi() {
         if (outOfTime()) return;
         spend();
-        const lines = alibiTags[s.id].map(tag => { record(s, tag); return sayOf(s, tag); });
-        const text = `${opener(s)} ${lines.join(' ')}`;
+        const lines = alibiTags[s.id].map(tag => { record(s, tag); return talkOf(s, tag); });
+        const text = [opener(s), ...lines].join('\n');
         log = `💬 ${s.name}의 이야기를 수첩에 적었다.`;
         typeInto(bubble, text).then(paint);
         paint();
@@ -575,9 +579,7 @@
         // 쉬운 난이도에서는 거짓말을 찔린 범인이 움찔한다(당황한 얼굴). 어려우면 표정을 숨긴다.
         vnFace.replaceChildren(face(s, 112, lv.related && tag && s.lies.includes(tag) ? 'nervous' : null));
         const st = tag ? record(s, tag) : null;
-        const text = tag
-          ? (claims(s, tag) ? `이거요? …${clause(tag)} 사람, 그건 저 맞아요.` : `이게 저랑 무슨 상관이죠? ${clause(tag)} 사람은 제가 아니에요.`)
-          : ['글쎄요, 처음 보는데요.', '그게 뭔데요? 모르겠어요.', '저랑은 상관없어 보이는데요.'][hashString(s.id + c.id) % 3];
+        const text = tag ? talkOf(s, tag) : SP[s.id].unknown();
         log = st ? `🗂 ${s.name}에게 단서를 보여 줬다. 대답을 수첩에 적었다.` : `🗂 ${DO.josa(s.name, '은/는')} 그 단서를 모른다고 했다.`;
         offered.splice(offered.indexOf(c), 1);
         typeInto(bubble, text).then(paint);
@@ -591,7 +593,7 @@
         bubble, choices);
       if (said) { bubble.textContent = said; paint(); }
       else if (first) { typeInto(bubble, `(${DO.josa(s.name, '이/가')} 경계하는 눈빛으로 당신을 본다.)`).then(paint); paint(); }
-      else { typeInto(bubble, `"또 뭐요?"`).then(paint); paint(); }
+      else { typeInto(bubble, SP[s.id].again()).then(paint); paint(); }
       sfx('select');
     }
 
@@ -609,7 +611,8 @@
         const s = sus.find(x => x.id === tab);
         body = [h('div', { class: 'card nb-person' },
           h('div', { class: 'profile-head' }, face(s, 52), h('h3', {}, s.name)),
-          heard[s.id].length ? heard[s.id].map(st => h('p', { class: 'nb-say' }, `“${st.text}”`)) : h('p', { class: 'muted' }, '아직 이야기를 듣지 못했다.'),
+          heard[s.id].length ? heard[s.id].map(st => h('p', { class: 'nb-say' + (st.yes ? ' yes' : ' no') }, `“${st.text}”`)) : h('p', { class: 'muted' }, '아직 이야기를 듣지 못했다.'),
+          mainTime && heard[s.id].length ? h('p', { class: 'muted small-text' }, `"그때" = 사건 시각(${mainTime.replace(/에$/, '')})`) : null,
           h('div', { class: 'row' }, ['없음', '✅ 결백', '❓ 의심'].map((t, k) => h('button', { class: 'small grow' + (marks[s.id] === k ? ' primary' : ''), onClick: () => { marks[s.id] = k; sfx('scribble'); notebook(tab); } }, t))))];
       }
       sfx('paper');
@@ -671,7 +674,7 @@
       if (right) { hits.add(st.tag); return objection(s, st, c); }
       hearts--; misses++;
       if (retry) rushFirstTry = false;
-      const line = s !== culprit ? '저를 의심하는 거예요? 그 증거랑 제 말은 하나도 안 어긋나요!' : '그게 뭐 어쨌다는 거죠? 그 증거랑 그 말은 아무 상관 없는데요.';
+      const line = s !== culprit ? `${SP[s.id].angry()} 그 증거랑 제 말은 안 어긋나요.` : '그게 뭐요? 그 증거랑 그 말은 상관없어요.';
       if (hearts <= 0) return ending(false);
       render(root, hud(),
         h('div', { class: 'card alert center' }, face(s, 76, s === culprit ? 'smug' : 'angry'), h('p', {}, h('b', {}, s.name), ': ', `“${line}”`),
