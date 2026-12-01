@@ -54,8 +54,12 @@ js/music.js           배경음 17곡(행진 march·오르골 왈츠 waltz(3박,
 js/fx.js              가벼운 화면 효과. DO.fx.ending(win)(결과 화면: 배경음 result + 승리면 꽃가루·팡파르, 아니면 미제 소리·흔들기), win(), good(el, 소리), fail(el, 소리), count(el, n)(숫자 세기),
                       DO.toast(msg)(alert 대신 화면 아래 쪽지). 움직임 줄이기 설정이면 효과를 생략한다.
 js/speech.js          용의자 말투. DO.speech.core(조건 문장, 그렇다?) → "도서관에 갔어요." / "도서관에 안 갔어요." (관형형 끝맺음 표 WORD + 규칙, 모르는 꼴이면 null).
-                      DO.speech.timeOf(C) = 조건들에 가장 많이 붙은 시각("11시쯤") → 대사·수첩에서 "그때"로 줄임(plain). DO.speech.of(C, s) = 이름 낱말로 고른 성격
-                      PERSONAS(kid teen elder polite gruff nervous bright cool: 반말/해요, 앞뒤 한마디, 첫마디·모르는 단서·또 왔을 때·억울할 때). 같은 말은 늘 같게(해시).
+                      DO.speech.timeOf(C) = 조건들에 가장 많이 붙은 시각("11시쯤") → 대사·수첩에서 "그때"로 줄임(plain = 수첩·추리용 꾸밈 없는 문장).
+                      DO.speech.of(C, s, salt) = 말투 도우미(say / react(단서 반응) / opener / unknown / again / angry / miss / brush). 원칙: 한 줄·22자쯤·그렇다/아니다가 바로 보이게.
+                      parse() 가 문장을 [그때]+대상+서술어로 나누고 endings() 가 끝을 -어요/-죠/-는데요/-거든요/반말/-습니다/-음/-네/-유 로 바꿔, 짜임 5가지
+                      (A 그대로, B 시각 뺌, T 되묻기 "도서관이요? 안 갔어요.", C 대조 "도서관엔 안 갔어요.", V 뒤집기)로 다시 짠다. 못 나누면 A/B 만.
+                      PERSONAS 15가지(kid teen elder polite gruff nervous bright cool formal drama sleepy chung gamer smart casual) — 이름 낱말(RULES)로 후보를 정하고
+                      한 사건 안에서는 안 겹치게 나눈다. 성격·꼴은 이름·id·salt 로만 고른다(traits/lies 를 보면 말투로 범인이 샌다). salt = 도전 횟수(opt.variant), 한 판 안에서는 같은 말이 늘 같다.
                       조건 문장 꼴을 새로 쓰면 node 로 전 사건 core() 가 null 이 아닌지 볼 것.
 js/investigate.js     현장 수사 엔진(명탐정의 길의 사건 진행). DO.investigate(root, C, opt) — 도입 영상 → 배경 그림 속 장소·사람 조사(수첩 자동 기록)
                       → 추리(범인 → 거짓말 → 증거, "이의 있음!") → 자백 영상 → 결과. 배경 그림은 ART[테마](밤/낮) 23가지:

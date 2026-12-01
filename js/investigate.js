@@ -359,18 +359,18 @@
     const lieTags = culprit.lies.filter(t => condOf(t) && C.clues.some(c => c.exposes === t));
     const needHits = opt.boss ? Math.min(2, lieTags.length) : 1;   // 보스는 모순을 두 번
 
-    // 처음 듣는 알리바이: 모두 2~3마디로 겉보기엔 같다. 범인은 거짓말 주제 + 사실 하나, 나머지는 단서 주제 + 자기 일.
+    // 처음 듣는 알리바이: 모두 딱 2마디로 겉보기엔 같다. 범인은 거짓말 주제(+ 하나뿐이면 사실 하나), 나머지는 단서 주제 1 + 자기 일 1.
     const alibiTags = {};
     for (const s of sus) {
       let tags;
-      if (s === culprit) tags = [...lieTags, ...shuffle(allTags.filter(t => !s.lies.includes(t) && s.traits.includes(t)), R).slice(0, 1)];
-      else tags = [...shuffle(clueTags, R).slice(0, R() < 0.6 ? 2 : 1), ...shuffle(allTags.filter(t => !clueTags.includes(t) && s.traits.includes(t)), R).slice(0, 1)];
-      tags = [...new Set(tags)];
+      if (s === culprit) tags = [...lieTags.slice(0, 2), ...shuffle(allTags.filter(t => !s.lies.includes(t) && s.traits.includes(t)), R).slice(0, 1)];
+      else tags = [...shuffle(clueTags, R).slice(0, 1), ...shuffle(allTags.filter(t => !clueTags.includes(t) && s.traits.includes(t)), R).slice(0, 1)];
+      tags = [...new Set(tags)].slice(0, 2);
       for (const t of shuffle(allTags, R)) { if (tags.length >= 2) break; if (!tags.includes(t)) tags.push(t); }
-      alibiTags[s.id] = shuffle(tags, R).slice(0, 3);
+      alibiTags[s.id] = shuffle(tags, R);
     }
     // 말: 수첩·추리에는 꾸밈 없는 짧은 문장(sayOf), 대화에는 그 사람 말투(js/speech.js)
-    const SP = {}; sus.forEach(s => { SP[s.id] = DO.speech.of(C, s); });
+    const SP = {}; sus.forEach(s => { SP[s.id] = DO.speech.of(C, s, opt.variant | 0); });   // 도전할 때마다 말의 짜임이 달라진다
     const mainTime = DO.speech.timeOf(C);
     const sayOf = (s, tag) => DO.speech.plain(C, clause(tag), claims(s, tag), mainTime);
     const talkOf = (s, tag) => SP[s.id].say(clause(tag), claims(s, tag), tag);
@@ -550,6 +550,9 @@
     // ---------- 대화 (비주얼 노벨) ----------
     function talk(s, said) {
       const bubble = h('p', { class: 'vn-bubble' });
+      // 말풍선 아래 메모: 방금 한 말을 꾸밈 없이 (✔ 그렇다 / ✘ 아니다)
+      const memo = h('div', { class: 'vn-memo' });
+      const showMemo = sts => memo.replaceChildren(...sts.filter(Boolean).map(st => h('span', { class: 'memo-line ' + (st.yes ? 'yes' : 'no') }, (st.yes ? '✔ ' : '✘ ') + st.text)));
       const first = !heard[s.id].length && !said;
       const offered = found.filter(c => !shown[s.id].has(c.id));
       const choices = h('div', { class: 'vn-choices' });
@@ -566,10 +569,11 @@
       function askAlibi() {
         if (outOfTime()) return;
         spend();
-        const lines = alibiTags[s.id].map(tag => { record(s, tag); return talkOf(s, tag); });
-        const text = [opener(s), ...lines].join('\n');
+        const sts = alibiTags[s.id].map(tag => record(s, tag) || heard[s.id].find(x => x.tag === tag));
+        const text = alibiTags[s.id].map(tag => talkOf(s, tag)).join('\n');
         log = `💬 ${s.name}의 이야기를 수첩에 적었다.`;
-        typeInto(bubble, text).then(paint);
+        memo.replaceChildren();
+        typeInto(bubble, text).then(() => { showMemo(sts); paint(); });
         paint();
       }
       function present(c) {
@@ -579,10 +583,15 @@
         // 쉬운 난이도에서는 거짓말을 찔린 범인이 움찔한다(당황한 얼굴). 어려우면 표정을 숨긴다.
         vnFace.replaceChildren(face(s, 112, lv.related && tag && s.lies.includes(tag) ? 'nervous' : null));
         const st = tag ? record(s, tag) : null;
-        const text = tag ? talkOf(s, tag) : SP[s.id].unknown();
+        const text = tag ? SP[s.id].react(clause(tag), claims(s, tag), tag) : SP[s.id].unknown(c.id);
         log = st ? `🗂 ${s.name}에게 단서를 보여 줬다. 대답을 수첩에 적었다.` : `🗂 ${DO.josa(s.name, '은/는')} 그 단서를 모른다고 했다.`;
         offered.splice(offered.indexOf(c), 1);
-        typeInto(bubble, text).then(paint);
+        memo.replaceChildren();
+        const said1 = st || (tag && heard[s.id].find(x => x.tag === tag));
+        typeInto(bubble, text).then(() => {
+          if (said1) showMemo([said1]); else memo.replaceChildren(h('span', { class: 'memo-line' }, '… 모르는 단서래요'));
+          paint();
+        });
         paint();
       }
       render(root, hud(),
@@ -590,9 +599,9 @@
           h('div', { class: 'vn-bg', html: art(theme, night) }),
           vnFace,
           h('div', { class: 'vn-name' }, s.name)),
-        bubble, choices);
+        bubble, memo, choices);
       if (said) { bubble.textContent = said; paint(); }
-      else if (first) { typeInto(bubble, `(${DO.josa(s.name, '이/가')} 경계하는 눈빛으로 당신을 본다.)`).then(paint); paint(); }
+      else if (first) { typeInto(bubble, opener(s)).then(paint); paint(); }
       else { typeInto(bubble, SP[s.id].again()).then(paint); paint(); }
       sfx('select');
     }
@@ -674,7 +683,7 @@
       if (right) { hits.add(st.tag); return objection(s, st, c); }
       hearts--; misses++;
       if (retry) rushFirstTry = false;
-      const line = s !== culprit ? `${SP[s.id].angry()} 그 증거랑 제 말은 안 어긋나요.` : '그게 뭐요? 그 증거랑 그 말은 상관없어요.';
+      const line = s !== culprit ? SP[s.id].miss() : SP[s.id].brush();
       if (hearts <= 0) return ending(false);
       render(root, hud(),
         h('div', { class: 'card alert center' }, face(s, 76, s === culprit ? 'smug' : 'angry'), h('p', {}, h('b', {}, s.name), ': ', `“${line}”`),

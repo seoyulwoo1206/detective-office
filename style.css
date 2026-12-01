@@ -809,3 +809,8 @@ body.flash::after { content: ""; position: fixed; inset: 0; background: #fff; z-
 .vn-bubble { white-space: pre-line; }
 .nb-say.yes { border-left: 4px solid var(--ok); }
 .nb-say.no { border-left: 4px solid var(--accent); }
+.vn-memo { display: flex; flex-direction: column; gap: 4px; margin: -2px 0 8px; }
+.vn-memo:empty { display: none; }
+.memo-line { font-size: 13.5px; padding: 4px 10px; border-radius: 8px; background: var(--paper); border: 1.5px dashed var(--border-strong); color: var(--ink); }
+.memo-line.yes { border-left: 4px solid var(--ok); }
+.memo-line.no { border-left: 4px solid var(--accent); }
